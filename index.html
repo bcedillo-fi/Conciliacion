@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fertilidad Integral · Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --navy:#304a75;--navy2:#4a6fa0;--navy3:#7a9cc4;--navy4:#a8c0dd;--navy5:#cddaeb;
+  --cream:#f5f5ed;--text:#1a2640;--muted:rgba(48,74,117,.45);
+  --border:rgba(48,74,117,.12);--positive:#1D9E75;--negative:#c85a30;
+  --warn:#BA7517;--white:#fff;--bg:#f2f6fb;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);}
+.page{max-width:1120px;margin:0 auto;padding:28px 28px 60px;}
+
+/* HERO */
+.hero-card{border-radius:20px;overflow:hidden;position:relative;height:210px;background:var(--navy);margin-bottom:22px;}
+.hero-card img.bg{width:100%;height:100%;object-fit:cover;object-position:center 40%;display:block;opacity:.65;}
+.hero-overlay{position:absolute;inset:0;background:linear-gradient(135deg,rgba(48,74,117,.82) 0%,rgba(48,74,117,.28) 55%,rgba(48,74,117,.04) 100%);}
+.hero-content{position:absolute;inset:0;padding:24px 28px;display:flex;flex-direction:column;justify-content:space-between;}
+.hero-logo{height:30px;filter:brightness(0) invert(1);}
+.hero-bottom{display:flex;align-items:flex-end;justify-content:space-between;}
+.hero-title span{display:block;font-size:10px;color:rgba(245,245,237,.58);letter-spacing:.1em;text-transform:uppercase;margin-bottom:5px;}
+.hero-title h1{font-family:'DM Serif Display',serif;font-size:24px;color:#f5f5ed;font-weight:400;line-height:1.15;}
+.hero-badge{background:rgba(245,245,237,.15);border:.5px solid rgba(245,245,237,.3);border-radius:20px;padding:5px 13px;font-size:11px;color:#f5f5ed;font-weight:500;white-space:nowrap;}
+
+/* CONFIG */
+.config-bar{background:var(--white);border-radius:14px;border:.5px solid var(--border);padding:14px 18px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.config-bar label{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap;}
+.cfg-in{padding:7px 10px;border:.5px solid var(--border);border-radius:8px;font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text);flex:1;min-width:180px;}
+.cfg-in:focus{outline:none;border-color:var(--navy);}
+.btn-load{padding:7px 18px;background:var(--navy);color:var(--cream);border:none;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;transition:opacity .15s;}
+.btn-load:hover{opacity:.88;}
+.btn-load:disabled{opacity:.5;cursor:not-allowed;}
+.s-dot{width:8px;height:8px;border-radius:50%;background:rgba(48,74,117,.2);flex-shrink:0;transition:background .3s;}
+.s-dot.ok{background:var(--positive);}
+.s-dot.err{background:var(--negative);}
+.s-dot.spin{background:var(--warn);animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.s-txt{font-size:11px;color:var(--muted);white-space:nowrap;}
+
+/* PROGRESS */
+.prog-wrap{display:none;background:var(--white);border-radius:14px;border:.5px solid var(--border);padding:14px 18px;margin-bottom:14px;}
+.prog-wrap.show{display:block;}
+.prog-label{font-size:11px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;}
+.prog-bar{height:5px;background:rgba(48,74,117,.08);border-radius:3px;overflow:hidden;}
+.prog-fill{height:5px;background:var(--navy);border-radius:3px;transition:width .3s ease;width:0%;}
+
+/* FILTER BAR */
+.filter-bar{background:var(--white);border-radius:14px;border:.5px solid var(--border);padding:14px 18px;margin-bottom:14px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;}
+.fg{display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px;}
+.fg label{font-size:10px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
+.ms-wrap{position:relative;}
+.ms-trig{width:100%;padding:7px 28px 7px 10px;border:.5px solid var(--border);border-radius:8px;background:var(--white);font-size:12px;color:var(--text);cursor:pointer;font-family:'DM Sans',sans-serif;text-align:left;transition:border-color .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;}
+.ms-trig:hover,.ms-trig.open{border-color:var(--navy);}
+.ms-trig::after{content:'▾';position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--muted);pointer-events:none;}
+.ms-drop{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--white);border:.5px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(48,74,117,.12);z-index:999;max-height:200px;overflow-y:auto;display:none;}
+.ms-drop.open{display:block;}
+.ms-opt{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;font-size:12px;color:var(--text);transition:background .1s;}
+.ms-opt:hover{background:rgba(48,74,117,.04);}
+.ms-opt input{accent-color:var(--navy);width:13px;height:13px;flex-shrink:0;cursor:pointer;}
+.ms-opt.all{border-bottom:.5px solid var(--border);font-weight:500;color:var(--navy);}
+.btn-apply{padding:7px 16px;background:var(--navy);color:var(--cream);border:none;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;}
+.btn-apply:hover{opacity:.88;}
+.btn-clear{padding:7px 13px;background:transparent;color:var(--muted);border:.5px solid var(--border);border-radius:8px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.btn-clear:hover{color:var(--navy);border-color:var(--navy);}
+
+/* TAGS */
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.tags:empty{display:none;}
+.tag{display:inline-flex;align-items:center;gap:5px;background:rgba(48,74,117,.07);border:.5px solid rgba(48,74,117,.18);border-radius:20px;padding:3px 9px;font-size:11px;color:var(--navy);}
+.tag button{background:none;border:none;cursor:pointer;color:var(--muted);font-size:13px;line-height:1;}
+.tag button:hover{color:var(--negative);}
+
+/* SECTION */
+.sl{font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--navy);opacity:.5;margin-bottom:11px;margin-top:24px;}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:16px;}
+.kc{background:var(--white);border-radius:13px;border:.5px solid var(--border);padding:15px 15px 13px;position:relative;overflow:hidden;transition:transform .18s;}
+.kc:hover{transform:translateY(-2px);}
+.kc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--navy);opacity:.13;}
+.kc.acc::before{opacity:1;}
+.kc.warn::before{background:var(--negative);opacity:1;}
+.kc.ok::before{background:var(--positive);opacity:1;}
+.kl{font-size:11px;color:var(--muted);margin-bottom:7px;}
+.kv{font-family:'DM Serif Display',serif;font-size:26px;color:var(--navy);line-height:1;}
+.kc.warn .kv{color:var(--negative);}
+.kc.ok .kv{color:var(--positive);}
+.kb{display:inline-flex;align-items:center;gap:4px;margin-top:7px;font-size:10px;font-weight:500;padding:3px 8px;border-radius:20px;}
+.kb .d{width:5px;height:5px;border-radius:50%;}
+.kb.pos{background:rgba(29,158,117,.1);color:var(--positive);}.kb.pos .d{background:var(--positive);}
+.kb.neg{background:rgba(200,90,48,.1);color:var(--negative);}.kb.neg .d{background:var(--negative);}
+.kb.neu{background:rgba(48,74,117,.08);color:var(--navy);}.kb.neu .d{background:var(--navy);}
+.cob-bar{margin-top:9px;height:4px;background:rgba(48,74,117,.08);border-radius:2px;overflow:hidden;}
+.cob-fill{height:4px;background:var(--navy);border-radius:2px;transition:width .8s ease;}
+
+/* CHARTS */
+.g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:13px;}
+.g2b{display:grid;grid-template-columns:1fr 1fr;gap:13px;}
+.card{background:var(--white);border-radius:13px;border:.5px solid var(--border);padding:18px 18px 16px;}
+.ct{font-size:12px;font-weight:500;color:var(--navy);margin-bottom:13px;}
+.src{font-size:9px;opacity:.5;font-weight:400;}
+.br{display:flex;align-items:center;gap:9px;margin-bottom:10px;}
+.br:last-child{margin-bottom:0;}
+.bl{font-size:11px;color:var(--text);width:130px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.bt{flex:1;background:rgba(48,74,117,.07);border-radius:3px;height:7px;overflow:hidden;}
+.bf{height:7px;border-radius:3px;transition:width .7s ease;}
+.ba{font-size:11px;font-weight:500;color:var(--navy);width:70px;text-align:right;flex-shrink:0;}
+.dw{display:flex;align-items:center;gap:15px;}
+.dc{position:relative;width:110px;height:110px;flex-shrink:0;}
+.dcv{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;}
+.dcv .v{font-family:'DM Serif Display',serif;font-size:14px;color:var(--navy);line-height:1;}
+.dcv .lb{font-size:9px;color:var(--muted);margin-top:2px;}
+.dl{flex:1;}
+.li{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:11px;color:var(--text);}
+.li:last-child{margin-bottom:0;}
+.ld{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+.lp{margin-left:auto;font-weight:500;color:var(--navy);font-size:11px;}
+
+/* RANKINGS */
+.rr{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:.5px solid var(--border);}
+.rr:last-child{border-bottom:none;padding-bottom:0;}
+.rr:first-child{padding-top:0;}
+.rn{font-size:11px;font-weight:500;color:rgba(48,74,117,.28);width:14px;text-align:center;flex-shrink:0;}
+.ra{width:28px;height:28px;border-radius:50%;background:rgba(48,74,117,.1);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:500;color:var(--navy);flex-shrink:0;}
+.ra.g{background:rgba(186,117,23,.12);color:#854F0B;}
+.ri{flex:1;min-width:0;}
+.rname{font-size:11px;font-weight:500;color:var(--text);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rsub{font-size:10px;color:var(--muted);margin-top:1px;}
+.ramt{font-size:11px;font-weight:500;color:var(--navy);text-align:right;flex-shrink:0;}
+.bt2{font-size:8px;font-weight:500;background:var(--navy);color:var(--cream);padding:2px 5px;border-radius:3px;}
+.drb{padding-left:50px;margin-top:4px;}
+.drt{height:4px;background:rgba(48,74,117,.08);border-radius:2px;overflow:hidden;}
+.drf{height:4px;background:var(--navy);border-radius:2px;transition:width .7s ease;}
+
+/* CXC */
+.cxcf{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap;}
+.cfb{font-size:11px;padding:4px 11px;border-radius:20px;border:.5px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;font-family:'DM Sans',sans-serif;}
+.cfb:hover{background:rgba(48,74,117,.05);color:var(--navy);}
+.cfb.active{background:var(--navy);color:var(--cream);border-color:var(--navy);}
+.tbl{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;}
+.tbl th{font-size:10px;font-weight:500;color:var(--muted);text-align:left;padding:0 7px 9px 0;border-bottom:.5px solid var(--border);letter-spacing:.05em;text-transform:uppercase;}
+.tbl th:last-child,.tbl td:last-child{text-align:right;padding-right:0;}
+.tbl td{padding:9px 7px 9px 0;border-bottom:.5px solid var(--border);vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.pc{display:flex;align-items:center;gap:7px;}
+.pi{width:24px;height:24px;border-radius:50%;background:rgba(48,74,117,.1);display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:500;color:var(--navy);flex-shrink:0;}
+.db{display:inline-block;font-size:10px;font-weight:500;padding:2px 7px;border-radius:10px;white-space:nowrap;}
+.dl0{background:rgba(29,158,117,.1);color:#0F6E56;}
+.dl1{background:rgba(186,117,23,.12);color:#854F0B;}
+.dl2{background:rgba(200,90,48,.1);color:var(--negative);}
+.cxc-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:13px;padding-top:13px;border-top:.5px solid var(--border);}
+.cs{text-align:center;}
+.csv2{font-family:'DM Serif Display',serif;font-size:16px;}
+.csv2.ok{color:var(--positive);}.csv2.w{color:var(--warn);}.csv2.al{color:var(--negative);}
+.csl{font-size:10px;color:var(--muted);margin-top:2px;}
+
+/* CONCILIACIÓN */
+.diff-pos{color:var(--negative);font-weight:500;}
+.diff-neg{color:var(--positive);font-weight:500;}
+.diff-ok{color:var(--muted);}
+.cbadge{display:inline-block;font-size:9px;padding:1px 6px;border-radius:8px;font-weight:500;}
+.cbadge.high{background:rgba(200,90,48,.1);color:var(--negative);}
+.cbadge.med{background:rgba(186,117,23,.1);color:var(--warn);}
+.cbadge.low{background:rgba(29,158,117,.1);color:var(--positive);}
+
+/* SKELETON */
+.skeleton{background:linear-gradient(90deg,rgba(48,74,117,.06) 25%,rgba(48,74,117,.12) 50%,rgba(48,74,117,.06) 75%);background-size:200% 100%;animation:sk 1.4s infinite;border-radius:13px;}
+@keyframes sk{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px 20px;color:var(--muted);}
+.empty svg{width:36px;height:36px;margin:0 auto 10px;display:block;opacity:.28;}
+.empty p{font-size:12px;margin-bottom:4px;}
+.empty code{font-size:11px;background:rgba(48,74,117,.07);padding:2px 6px;border-radius:4px;}
+
+/* FOOTER */
+.footer{margin-top:28px;padding-top:14px;border-top:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.ft{font-size:10px;color:rgba(48,74,117,.32);}
+.fn{font-size:10px;color:rgba(48,74,117,.38);font-style:italic;}
+
+@keyframes fU{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+.anim{animation:fU .35s ease both;}
+:root{--c0:#304a75;--c1:#4a6fa0;--c2:#7a9cc4;--c3:#a8c0dd;--c4:#c0d3e8;--c5:#d8e6f2;--c6:#e8f0f8;}
+@media(max-width:800px){.page{padding:14px 14px 40px;}.kpi-grid,.g2,.g2b{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<!-- HERO -->
+<div class="hero-card">
+  <img class="bg" src="clinica.jpg" alt="">
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <img class="hero-logo" src="logo.svg" alt="Fertilidad Integral">
+    <div class="hero-bottom">
+      <div class="hero-title">
+        <span>Reporte financiero</span>
+        <h1>Dashboard<br>Fertilidad Integral</h1>
+      </div>
+      <div class="hero-badge" id="hero-period">–</div>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIG -->
+<div class="config-bar">
+  <label>API Key</label>
+  <input class="cfg-in" id="cfg-key" type="password" placeholder="tu_api_key_aqui" style="max-width:260px;">
+  <label>Page size</label>
+  <input class="cfg-in" id="cfg-size" type="number" value="1000" style="max-width:90px;">
+  <button class="btn-load" id="btn-load" onclick="loadAll()">⚡ Cargar datos</button>
+  <div class="s-dot" id="s-dot"></div>
+  <span class="s-txt" id="s-txt">Ingresa tu API Key y carga los datos</span>
+</div>
+
+<!-- PROGRESS -->
+<div class="prog-wrap" id="prog-wrap">
+  <div class="prog-label"><span id="prog-lbl">Cargando…</span><span id="prog-pct">0%</span></div>
+  <div class="prog-bar"><div class="prog-fill" id="prog-fill"></div></div>
+</div>
+
+<!-- FILTROS -->
+<div class="filter-bar">
+  <div class="fg">
+    <label>Doctor</label>
+    <div class="ms-wrap">
+      <button class="ms-trig" id="trig-doc" onclick="toggleMs('doc')">Todos los doctores</button>
+      <div class="ms-drop" id="drop-doc"><div class="ms-opt" style="color:var(--muted);font-size:11px;justify-content:center;">Carga los datos primero</div></div>
+    </div>
+  </div>
+  <div class="fg">
+    <label>Tipo de cliente</label>
+    <div class="ms-wrap">
+      <button class="ms-trig" id="trig-cli" onclick="toggleMs('cli')">Todos los tipos</button>
+      <div class="ms-drop" id="drop-cli"><div class="ms-opt" style="color:var(--muted);font-size:11px;justify-content:center;">Carga los datos primero</div></div>
+    </div>
+  </div>
+  <div class="fg" style="min-width:115px;max-width:135px;">
+    <label>Desde</label>
+    <input type="month" id="f-desde" style="padding:7px 9px;border:.5px solid var(--border);border-radius:8px;font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--white);">
+  </div>
+  <div class="fg" style="min-width:115px;max-width:135px;">
+    <label>Hasta</label>
+    <input type="month" id="f-hasta" style="padding:7px 9px;border:.5px solid var(--border);border-radius:8px;font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--white);">
+  </div>
+  <button class="btn-apply" onclick="applyFilters()">Aplicar</button>
+  <button class="btn-clear" onclick="clearFilters()">Limpiar</button>
+</div>
+<div class="tags" id="tags"></div>
+
+<!-- DASHBOARD -->
+<div id="dash">
+  <div class="empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 10h18M3 14h18M10 3v18M14 3v18M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>
+    <p>Ingresa tu API Key y haz clic en <strong>Cargar datos</strong></p>
+    <p style="margin-top:6px;"><code>apivr9.portalns.es:9017 · fact_lin + fact</code></p>
+  </div>
+</div>
+
+<div class="footer">
+  <span class="ft">Fertilidad Integral · Uso interno confidencial</span>
+  <span class="fn" id="fn">–</span>
+</div>
+</main>
+
+<script>
+/* ── CONSTANTES ────────────────────────────────────────────── */
+const BASE   = 'https://apivr9.portalns.es:9017/fertilidad_integral/VRepro_Datos_dat/v1';
+const COLORS = ['#304a75','#4a6fa0','#7a9cc4','#a8c0dd','#c0d3e8','#d8e6f2','#e8f0f8'];
+
+/* ── ESTADO ────────────────────────────────────────────────── */
+let rawCarg  = [];   // todas las líneas de cargo (fact_lin)
+let rawFact  = [];   // todas las facturas (fact)
+let selDoc   = new Set();
+let selCli   = new Set();
+let allDocs  = [], allClis = [];
+let donutChart = null, allCxc = [];
+
+/* ── HELPERS ───────────────────────────────────────────────── */
+const n    = v => parseFloat(v) || 0;
+const str  = v => (v == null || v === '') ? '' : String(v).trim();
+const ini  = s => s.split(/[\s,]+/).filter(Boolean).slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('');
+const fm   = (v,d=1) => { v=+v; if(v>=1e6) return '$'+(v/1e6).toFixed(d)+'M'; if(v>=1e3) return '$'+(v/1e3).toFixed(0)+'K'; return '$'+v.toFixed(0); };
+const ff   = v => '$'+Math.round(+v).toLocaleString('es-MX');
+const fmth = s => s ? new Date(s+'T12:00').toLocaleDateString('es-MX',{month:'short',year:'numeric'}) : '';
+
+function setStatus(state, txt) {
+  const dot = document.getElementById('s-dot'), t = document.getElementById('s-txt');
+  dot.className = 's-dot ' + (state === 'ok' ? 'ok' : state === 'loading' ? 'spin' : state === 'err' ? 'err' : '');
+  t.textContent = txt;
+}
+function setProgress(pct, lbl) {
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent  = Math.round(pct) + '%';
+  document.getElementById('prog-lbl').textContent  = lbl;
+}
+
+/* ── FETCH CON PAGINACIÓN ──────────────────────────────────── */
+async function fetchAll(endpoint, dataKey, apiKey, pageSize, onProgress) {
+  // Primera llamada para saber el total
+  const first = await fetch(`${BASE}/${endpoint}?page%5Bnumber%5D=1&page%5Bsize%5D=${pageSize}&api_key=${apiKey}`);
+  if (!first.ok) throw new Error(`Error ${first.status} en ${endpoint}`);
+  const firstJson = await first.json();
+  const total     = firstJson.total_count || firstJson.count || 0;
+  const pages     = Math.ceil(total / pageSize);
+  let   all       = [...(firstJson[dataKey] || [])];
+
+  onProgress(1, pages, all.length, total);
+
+  if (pages <= 1) return all;
+
+  // Páginas restantes en paralelo (lotes de 8 para no saturar)
+  const batchSize = 8;
+  for (let start = 2; start <= pages; start += batchSize) {
+    const batch = [];
+    for (let p = start; p < start + batchSize && p <= pages; p++) {
+      batch.push(
+        fetch(`${BASE}/${endpoint}?page%5Bnumber%5D=${p}&page%5Bsize%5D=${pageSize}&api_key=${apiKey}`)
+          .then(r => r.json())
+          .then(j => j[dataKey] || [])
+      );
+    }
+    const results = await Promise.all(batch);
+    results.forEach(rows => all.push(...rows));
+    onProgress(Math.min(start + batchSize - 1, pages), pages, all.length, total);
+  }
+  return all;
+}
+
+/* ── CARGA PRINCIPAL ───────────────────────────────────────── */
+async function loadAll() {
+  const apiKey   = document.getElementById('cfg-key').value.trim();
+  const pageSize = parseInt(document.getElementById('cfg-size').value) || 1000;
+  if (!apiKey) { setStatus('err', 'Ingresa tu API Key primero'); return; }
+
+  const btn = document.getElementById('btn-load');
+  btn.disabled = true;
+  document.getElementById('prog-wrap').classList.add('show');
+  setStatus('loading', 'Cargando cargos (fact_lin)…');
+  setProgress(0, 'Iniciando…');
+  document.getElementById('dash').innerHTML = `
+    <div class="sl">Cargando datos…</div>
+    <div class="kpi-grid">${Array(4).fill('<div class="skeleton" style="height:90px;"></div>').join('')}</div>
+    <div class="g2" style="margin-top:20px;">${Array(2).fill('<div class="skeleton" style="height:180px;"></div>').join('')}</div>`;
+
+  try {
+    // Cargos
+    rawCarg = await fetchAll('fact_lin', 'fact_lin', apiKey, pageSize,
+      (done, total, rows, totalRows) => {
+        setProgress(done / total * 45, `Cargos: ${rows.toLocaleString()} / ${totalRows.toLocaleString()} registros`);
+        setStatus('loading', `Cargando cargos… pág. ${done}/${total}`);
+      });
+
+    // Facturas
+    setStatus('loading', 'Cargando facturas…');
+    rawFact = await fetchAll('fact', 'fact', apiKey, pageSize,
+      (done, total, rows, totalRows) => {
+        setProgress(45 + done / total * 45, `Facturas: ${rows.toLocaleString()} / ${totalRows.toLocaleString()} registros`);
+        setStatus('loading', `Cargando facturas… pág. ${done}/${total}`);
+      });
+
+    setProgress(100, 'Procesando…');
+    setStatus('ok', `✓ ${rawCarg.length.toLocaleString()} cargos · ${rawFact.length.toLocaleString()} facturas`);
+
+    // Construir filtros
+    buildFilters();
+    applyFilters();
+
+  } catch(e) {
+    setStatus('err', e.message);
+    document.getElementById('dash').innerHTML = `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg><p>${e.message}</p></div>`;
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => document.getElementById('prog-wrap').classList.remove('show'), 1500);
+  }
+}
+
+/* ── FILTROS ───────────────────────────────────────────────── */
+function buildFilters() {
+  // Doctors desde fact_lin (campo "profesionales.id" y doctor_real equivalente)
+  // Usamos his.cla_ent.name para tipo cliente
+  allDocs = [...new Set(rawFact.map(r => str(r['profesionales.name'] || r['profesionales_name'] || r.doctor || r['doctor'])).filter(Boolean))].sort();
+  allClis = [...new Set(rawFact.map(r => str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name'])).filter(Boolean))].sort();
+
+  // Si fact no tiene esos campos, intentamos desde cargos
+  if (!allDocs.length)
+    allDocs = [...new Set(rawCarg.map(r => str(r['doctor'] || r['doctor_real'])).filter(Boolean))].sort();
+  if (!allClis.length)
+    allClis = [...new Set(rawCarg.map(r => str(r['his.cla_ent.name'] || r['his_cla_ent_name'])).filter(Boolean))].sort();
+
+  buildDrop('drop-doc','trig-doc', allDocs, selDoc, 'doc', 'doctores');
+  buildDrop('drop-cli','trig-cli', allClis, selCli, 'cli', 'tipos');
+
+  // Fechas
+  const dates = rawFact.map(r => r['fecha'] || r['fact.fecha']).filter(Boolean).map(d => d.slice(0,10)).sort();
+  if (dates.length) {
+    document.getElementById('f-desde').value = dates[0].slice(0,7);
+    document.getElementById('f-hasta').value  = dates[dates.length-1].slice(0,7);
+  }
+}
+
+function buildDrop(dropId, trigId, opts, sel, key, label) {
+  const drop = document.getElementById(dropId); drop.innerHTML = '';
+  const allRow = document.createElement('div'); allRow.className = 'ms-opt all';
+  allRow.innerHTML = `<input type="checkbox" id="${key}-all" ${sel.size===0?'checked':''}><label for="${key}-all" style="cursor:pointer">Seleccionar todos</label>`;
+  allRow.querySelector('input').addEventListener('change', e => {
+    if (e.target.checked) { sel.clear(); drop.querySelectorAll('.ms-opt:not(.all) input').forEach(c => c.checked=true); }
+    else { opts.forEach(o => sel.add(o)); drop.querySelectorAll('.ms-opt:not(.all) input').forEach(c => c.checked=false); }
+    updTrig(trigId, sel, opts, label);
+  });
+  drop.appendChild(allRow);
+  opts.forEach(opt => {
+    const row = document.createElement('div'); row.className = 'ms-opt';
+    const cb  = document.createElement('input'); cb.type='checkbox'; cb.checked=!sel.has(opt); cb.id=`${key}-${opt.replace(/\s+/g,'_')}`;
+    cb.addEventListener('change', () => { cb.checked ? sel.delete(opt) : sel.add(opt); document.getElementById(`${key}-all`).checked = sel.size===0; updTrig(trigId,sel,opts,label); });
+    const lbl = document.createElement('label'); lbl.setAttribute('for',cb.id); lbl.textContent=opt; lbl.style.cursor='pointer';
+    row.appendChild(cb); row.appendChild(lbl); drop.appendChild(row);
+  });
+  updTrig(trigId, sel, opts, label);
+}
+function updTrig(trigId, sel, opts, label) {
+  const t = document.getElementById(trigId);
+  if (sel.size===0) t.textContent = `Todos los ${label}`;
+  else if (sel.size===opts.length) t.textContent = `Ningún ${label.slice(0,-1)}`;
+  else t.textContent = `${opts.length-sel.size} de ${opts.length} seleccionados`;
+}
+function toggleMs(key) {
+  const dId=key==='doc'?'drop-doc':'drop-cli', tId=key==='doc'?'trig-doc':'trig-cli';
+  const open = document.getElementById(dId).classList.contains('open');
+  document.querySelectorAll('.ms-drop.open,.ms-trig.open').forEach(el=>el.classList.remove('open'));
+  if (!open) { document.getElementById(dId).classList.add('open'); document.getElementById(tId).classList.add('open'); }
+}
+document.addEventListener('click', e => { if (!e.target.closest('.ms-wrap')) document.querySelectorAll('.ms-drop.open,.ms-trig.open').forEach(el=>el.classList.remove('open')); });
+
+function applyFilters() {
+  if (!rawCarg.length && !rawFact.length) return;
+  const desde = document.getElementById('f-desde').value; // YYYY-MM
+  const hasta  = document.getElementById('f-hasta').value;
+
+  // Filtrar facturas
+  const filtFact = rawFact.filter(r => {
+    const doc = str(r['profesionales.name'] || r['profesionales_name'] || r['doctor']);
+    const cli = str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name']);
+    const fec = str(r['fecha'] || r['fact.fecha'] || '').slice(0,7);
+    if (selDoc.has(doc)) return false;
+    if (selCli.has(cli)) return false;
+    if (desde && fec && fec < desde) return false;
+    if (hasta && fec && fec > hasta) return false;
+    return true;
+  });
+
+  // IDs de facturas filtradas para cruzar con cargos
+  const factIds = new Set(filtFact.map(r => str(r['id'])).filter(Boolean));
+
+  // Filtrar cargos por fact.id
+  const filtCarg = rawCarg.filter(r => {
+    const fid = str(r['fact.id'] || r['fact_id'] || '');
+    return !fid || factIds.has(fid);
+  });
+
+  renderTags();
+  renderDashboard(filtFact, filtCarg);
+}
+
+function clearFilters() {
+  selDoc.clear(); selCli.clear();
+  buildDrop('drop-doc','trig-doc', allDocs, selDoc, 'doc', 'doctores');
+  buildDrop('drop-cli','trig-cli', allClis, selCli, 'cli', 'tipos');
+  const dates = rawFact.map(r => r['fecha']||r['fact.fecha']).filter(Boolean).map(d=>d.slice(0,10)).sort();
+  if (dates.length) { document.getElementById('f-desde').value=dates[0].slice(0,7); document.getElementById('f-hasta').value=dates[dates.length-1].slice(0,7); }
+  applyFilters();
+}
+
+function renderTags() {
+  const c = document.getElementById('tags'); c.innerHTML = '';
+  allDocs.filter(d=>!selDoc.has(d)).forEach(d => { if(selDoc.size>0){ const t=document.createElement('div'); t.className='tag'; t.innerHTML=`<span>👨‍⚕️ ${d.split(' ').slice(0,2).join(' ')}</span><button onclick="rmTag('doc','${d.replace(/'/g,"\\'")}')">×</button>`; c.appendChild(t); } });
+  allClis.filter(x=>!selCli.has(x)).forEach(x => { if(selCli.size>0){ const t=document.createElement('div'); t.className='tag'; t.innerHTML=`<span>🏷 ${x}</span><button onclick="rmTag('cli','${x}')">×</button>`; c.appendChild(t); } });
+}
+function rmTag(type, val) {
+  const all=type==='doc'?allDocs:allClis, sel=type==='doc'?selDoc:selCli;
+  all.forEach(o => o!==val ? sel.add(o) : sel.delete(o));
+  type==='doc' ? buildDrop('drop-doc','trig-doc',all,selDoc,'doc','doctores') : buildDrop('drop-cli','trig-cli',all,selCli,'cli','tipos');
+  applyFilters();
+}
+
+/* ── RENDER ────────────────────────────────────────────────── */
+function renderDashboard(fact, carg) {
+  if (!fact.length && !carg.length) {
+    document.getElementById('dash').innerHTML = '<div class="empty"><p>Sin datos para los filtros seleccionados.</p></div>';
+    return;
+  }
+
+  // ── KPIs desde facturas ──
+  const totFact = fact.reduce((s,r) => s + n(r['tt_fact'] || r['tt_fact']), 0);
+  const totCob  = fact.reduce((s,r) => s + n(r['cobrado']), 0);
+  const totPte  = fact.reduce((s,r) => s + n(r['pte']), 0);
+  const pctCob  = totFact ? +(totCob/totFact*100).toFixed(1) : 0;
+  const nPacs   = new Set(fact.map(r => r['historias_id'] || r['his.id'] || r['historias.id'])).size;
+  const nFacts  = new Set(fact.map(r => r['id'])).size;
+
+  // ── Categorías desde cargos ──
+  const catMap = {};
+  carg.forEach(r => {
+    const k = str(r['productos.prod_ser.name'] || r['productos_prod_ser_name'] || r['prod_alm.name'] || 'Otro');
+    catMap[k] = (catMap[k]||0) + n(r['tt_lin_imp']);
+  });
+  const cats    = Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  const catTot  = cats.reduce((s,[,v])=>s+v, 0);
+
+  // ── Top pacientes desde facturas ──
+  const pacMap = {};
+  fact.forEach(r => {
+    const k = str(r['historias_name'] || r['historias.name'] || '');
+    if (!k) return;
+    if (!pacMap[k]) pacMap[k] = { tc: str(r['historias_cla_ent_name']||r['historias.cla_ent.name']||''), f:0, c:0, p:0 };
+    pacMap[k].f += n(r['tt_fact']); pacMap[k].c += n(r['cobrado']); pacMap[k].p += n(r['pte']);
+  });
+  const topPac = Object.entries(pacMap).map(([n,v])=>({n,...v})).sort((a,b)=>b.f-a.f).slice(0,6);
+
+  // ── Top doctores desde facturas ──
+  const docMap = {};
+  fact.forEach(r => {
+    const k = str(r['profesionales.name'] || r['profesionales_name'] || r['doctor'] || '');
+    if (!k) return;
+    if (!docMap[k]) docMap[k] = { f:0, c:0, p:0, np:new Set() };
+    docMap[k].f += n(r['tt_fact']); docMap[k].c += n(r['cobrado']); docMap[k].p += n(r['pte']);
+    docMap[k].np.add(r['historias_id'] || r['historias.id']);
+  });
+  const topDoc = Object.entries(docMap).map(([name,v])=>({name,...v,np:v.np.size})).sort((a,b)=>b.f-a.f).slice(0,5);
+  const maxDoc = topDoc[0]?.f || 1;
+
+  // ── CxC desde facturas (pte > 0) ──
+  const cxcMap = {};
+  fact.filter(r => n(r['pte']) > 0).forEach(r => {
+    const k = str(r['historias_name'] || r['historias.name'] || '?');
+    const fec = str(r['fecha'] || r['fact.fecha'] || '');
+    if (!cxcMap[k]) cxcMap[k] = { tc: str(r['historias_cla_ent_name']||r['historias.cla_ent.name']||''), doc: str(r['profesionales.name']||r['doctor']||''), p:0, f:0, c:0, uf: fec };
+    cxcMap[k].p += n(r['pte']); cxcMap[k].f += n(r['tt_fact']); cxcMap[k].c += n(r['cobrado']);
+    if (fec > cxcMap[k].uf) cxcMap[k].uf = fec;
+  });
+  const now = new Date();
+  allCxc = Object.entries(cxcMap).map(([nombre,v]) => {
+    const dias = v.uf ? Math.floor((now - new Date(v.uf)) / 86400000) : 999;
+    return { nombre, ...v, dias, estado: dias>60?'vencido':dias>30?'por-vencer':'al-corriente' };
+  }).sort((a,b)=>b.p-a.p);
+  const cxcV = allCxc.filter(r=>r.estado==='vencido').reduce((s,r)=>s+r.p,0);
+  const cxcP = allCxc.filter(r=>r.estado==='por-vencer').reduce((s,r)=>s+r.p,0);
+  const cxcA = allCxc.filter(r=>r.estado==='al-corriente').reduce((s,r)=>s+r.p,0);
+
+  // ── Conciliación: facturas cruzadas con suma de cargos ──
+  const cargByFact = {};
+  carg.forEach(r => {
+    const k = str(r['fact.id'] || r['fact_id'] || '');
+    if (!k) return;
+    cargByFact[k] = (cargByFact[k]||0) + n(r['tt_lin_imp']);
+  });
+  const concil = fact
+    .filter(r => cargByFact[str(r['id'])] != null)
+    .map(r => {
+      const fid    = str(r['id']);
+      const mfact  = n(r['tt_fact']);
+      const mcarg  = cargByFact[fid] || 0;
+      const diff   = +(mfact - mcarg).toFixed(2);
+      return { paciente: str(r['historias_name']||r['historias.name']||''), doctor: str(r['profesionales.name']||r['doctor']||''), mfact, mcarg, diff, pct: mfact ? +(diff/mfact*100).toFixed(1) : 0 };
+    }).sort((a,b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0,15);
+
+  // ── Periodo ──
+  const fechas = fact.map(r => str(r['fecha']||r['fact.fecha']||'')).filter(Boolean).sort();
+  const periodo = fechas.length ? `${fmth(fechas[0].slice(0,10))} – ${fmth(fechas[fechas.length-1].slice(0,10))}` : '';
+  document.getElementById('hero-period').textContent = periodo || 'Período completo';
+  document.getElementById('fn').textContent = `${carg.length.toLocaleString()} cargos · ${fact.length.toLocaleString()} facturas · ${periodo}`;
+
+  // ── Tipo cliente ──
+  const tcMap = {};
+  fact.forEach(r => { const k=str(r['historias_cla_ent_name']||r['historias.cla_ent.name']||'N/D'); tcMap[k]=(tcMap[k]||0)+n(r['tt_fact']); });
+  const tcArr  = Object.entries(tcMap).sort((a,b)=>b[1]-a[1]);
+  const tcTot  = tcArr.reduce((s,[,v])=>s+v,0);
+
+  // ── HTML ──
+  document.getElementById('dash').innerHTML = `
+  <div class="sl">Resumen del período</div>
+  <div class="kpi-grid anim">
+    <div class="kc acc"><div class="kl">Total facturado</div><div class="kv">${fm(totFact)}</div><span class="kb neu"><span class="d"></span>${nFacts.toLocaleString()} facturas · ${nPacs.toLocaleString()} pac.</span></div>
+    <div class="kc ok"><div class="kl">Total cobrado</div><div class="kv">${fm(totCob)}</div><div class="cob-bar"><div class="cob-fill" style="width:${pctCob}%"></div></div><span class="kb pos"><span class="d"></span>${pctCob}% cobrado</span></div>
+    <div class="kc warn"><div class="kl">Por cobrar</div><div class="kv">${fm(totPte)}</div><span class="kb neg"><span class="d"></span>${(100-pctCob).toFixed(1)}% pendiente</span></div>
+    <div class="kc"><div class="kl">Pacientes únicos</div><div class="kv">${nPacs.toLocaleString()}</div><span class="kb neu"><span class="d"></span>${nFacts.toLocaleString()} facturas</span></div>
+  </div>
+
+  <div class="sl">Categorías de servicio <span class="src">(cargos · fact_lin)</span></div>
+  <div class="g2 anim">
+    <div class="card"><div class="ct">Facturado por categoría</div><div id="bars-cat"></div></div>
+    <div class="card"><div class="ct">Distribución</div>
+      <div class="dw">
+        <div class="dc"><canvas id="donutC" width="110" height="110"></canvas><div class="dcv"><div class="v">${fm(catTot)}</div><div class="lb">en cargos</div></div></div>
+        <div class="dl" id="donut-leg"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sl">Facturación por tipo de cliente <span class="src">(fact)</span></div>
+  <div class="g2 anim">
+    <div class="card"><div class="ct">Facturado por tipo</div><div id="bars-tc"></div></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:0;">
+      <div class="ct">Distribución tipo cliente</div>
+      ${tcArr.map(([tc,v],i)=>`<div class="br"><div class="bl">${tc}</div><div class="bt"><div class="bf" style="width:${tcTot?Math.round(v/tcTot*100):0}%;background:${COLORS[i]||COLORS[COLORS.length-1]};"></div></div><div class="ba">${tcTot?(v/tcTot*100).toFixed(1):0}%</div></div>`).join('')}
+    </div>
+  </div>
+
+  <div class="sl">Rankings</div>
+  <div class="g2b anim">
+    <div class="card"><div class="ct">Top pacientes <span class="src">(fact)</span></div><div id="rank-pac"></div></div>
+    <div class="card"><div class="ct">Top doctores <span class="src">(fact)</span></div><div id="rank-doc"></div></div>
+  </div>
+
+  <div class="sl">Cuentas por cobrar</div>
+  <div class="card anim">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="ct" style="margin-bottom:0;">Pacientes con saldo pendiente</div>
+      <div style="font-family:'DM Serif Display',serif;font-size:19px;color:var(--negative);">${ff(totPte)}</div>
+    </div>
+    <div class="cxcf">
+      <button class="cfb active" onclick="filterCxc('todos',this)">Todos (${allCxc.length})</button>
+      <button class="cfb" onclick="filterCxc('vencido',this)">Vencido +60d (${allCxc.filter(r=>r.estado==='vencido').length})</button>
+      <button class="cfb" onclick="filterCxc('por-vencer',this)">Por vencer 31–60d (${allCxc.filter(r=>r.estado==='por-vencer').length})</button>
+      <button class="cfb" onclick="filterCxc('al-corriente',this)">Al corriente 0–30d (${allCxc.filter(r=>r.estado==='al-corriente').length})</button>
+    </div>
+    <table class="tbl"><thead><tr>
+      <th style="width:28%;">Paciente</th><th style="width:14%;">Tipo</th><th style="width:18%;">Doctor</th><th style="width:12%;">Días</th><th style="width:14%;">Facturado</th><th style="width:14%;">Pendiente</th>
+    </tr></thead><tbody id="cxc-body"></tbody></table>
+    <div class="cxc-sum">
+      <div class="cs"><div class="csv2 ok">${ff(cxcA)}</div><div class="csl">Al corriente (0–30d)</div></div>
+      <div class="cs"><div class="csv2 w">${ff(cxcP)}</div><div class="csl">Por vencer (31–60d)</div></div>
+      <div class="cs"><div class="csv2 al">${ff(cxcV)}</div><div class="csl">Vencido (+60d)</div></div>
+    </div>
+  </div>
+
+  <div class="sl">Conciliación: facturas vs cargos</div>
+  <div class="card anim">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="ct" style="margin-bottom:0;">Diferencia entre monto facturado y suma de cargos</div>
+      <div style="display:flex;gap:10px;font-size:11px;">
+        <span style="color:var(--muted);">${concil.length} facturas cruzadas</span>
+        <span style="color:var(--negative);font-weight:500;">${concil.filter(r=>Math.abs(r.diff)>1).length} con diferencia</span>
+      </div>
+    </div>
+    <table class="tbl"><thead><tr>
+      <th style="width:26%;">Paciente</th><th style="width:18%;">Doctor</th><th style="width:14%;">Facturado</th><th style="width:14%;">Cargos</th><th style="width:14%;">Diferencia</th><th style="width:14%;">Variación</th>
+    </tr></thead>
+    <tbody>${concil.map(r=>{
+      const abs=Math.abs(r.diff), cls=abs>50000?'high':abs>5000?'med':'low';
+      const dc=r.diff>0.5?'diff-pos':r.diff<-0.5?'diff-neg':'diff-ok';
+      return `<tr>
+        <td><div class="pc"><div class="pi">${ini(r.paciente)}</div><span style="font-size:11px;font-weight:500;">${r.paciente.split(',')[0]}</span></div></td>
+        <td style="font-size:10px;color:var(--muted);">${r.doctor.split(' ').slice(0,2).join(' ')}</td>
+        <td style="font-size:11px;">${ff(r.mfact)}</td>
+        <td style="font-size:11px;">${ff(r.mcarg)}</td>
+        <td class="${dc}">${r.diff>0.5?'+':''}${ff(r.diff)}</td>
+        <td><span class="cbadge ${cls}">${r.diff>0?'▲':'▼'} ${Math.abs(r.pct)}%</span></td>
+      </tr>`;
+    }).join('')}</tbody></table>
+  </div>`;
+
+  // Barras categoría
+  const bEl = document.getElementById('bars-cat');
+  cats.forEach(([l,v],i) => { const pct=catTot?Math.round(v/catTot*100):0; bEl.innerHTML+=`<div class="br"><div class="bl">${l}</div><div class="bt"><div class="bf" style="width:${pct}%;background:${COLORS[i]};"></div></div><div class="ba">${fm(v)}</div></div>`; });
+
+  // Barras tipo cliente
+  const tEl = document.getElementById('bars-tc');
+  tcArr.forEach(([tc,v],i) => { const pct=tcTot?Math.round(v/tcTot*100):0; tEl.innerHTML+=`<div class="br"><div class="bl">${tc}</div><div class="bt"><div class="bf" style="width:${pct}%;background:${COLORS[i]||COLORS[COLORS.length-1]};"></div></div><div class="ba">${fm(v)}</div></div>`; });
+
+  // Donut
+  const legEl = document.getElementById('donut-leg');
+  cats.forEach(([l,v],i) => { legEl.innerHTML+=`<div class="li"><span class="ld" style="background:${COLORS[i]};"></span><span>${l}</span><span class="lp">${catTot?(v/catTot*100).toFixed(0):0}%</span></div>`; });
+  if (donutChart) { donutChart.destroy(); donutChart=null; }
+  donutChart = new Chart(document.getElementById('donutC').getContext('2d'),{
+    type:'doughnut',
+    data:{labels:cats.map(([l])=>l), datasets:[{data:cats.map(([,v])=>v), backgroundColor:cats.map((_,i)=>COLORS[i]), borderWidth:2, borderColor:'#fff'}]},
+    options:{responsive:false, cutout:'70%', plugins:{legend:{display:false}}}
+  });
+
+  // Rankings pacientes
+  const pEl = document.getElementById('rank-pac');
+  topPac.forEach((p,i) => { pEl.innerHTML+=`<div class="rr"><div class="rn">${i+1}</div><div class="ra ${i===0?'g':''}">${ini(p.n)}</div><div class="ri"><div class="rname">${p.n.split(',')[0]}${i===0?'<span class="bt2">TOP</span>':''}</div><div class="rsub">${p.tc}</div></div><div class="ramt">${fm(p.f)}</div></div>`; });
+
+  // Rankings doctores
+  const dEl = document.getElementById('rank-doc');
+  topDoc.forEach((d,i) => {
+    const pct = Math.round(d.f/maxDoc*100);
+    dEl.innerHTML+=`<div class="rr" style="flex-direction:column;align-items:stretch;gap:0;"><div style="display:flex;align-items:center;gap:9px;"><div class="rn">${i+1}</div><div class="ra ${i===0?'g':''}">${ini(d.name)}</div><div class="ri"><div class="rname">${d.name.split(' ').slice(0,2).join(' ')}${i===0?'<span class="bt2">LÍDER</span>':''}</div><div class="rsub">${d.np} pac. · ${ff(d.p)} pte.</div></div><div class="ramt">${fm(d.f)}</div></div><div class="drb"><div class="drt"><div class="drf" style="width:${pct}%;"></div></div></div></div>`;
+  });
+
+  renderCxcTable('todos');
+}
+
+function renderCxcTable(filter) {
+  const list = filter==='todos' ? allCxc : allCxc.filter(r=>r.estado===filter);
+  const body = document.getElementById('cxc-body');
+  if (!body) return;
+  body.innerHTML = '';
+  if (!list.length) { body.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;font-size:12px;">Sin registros</td></tr>'; return; }
+  list.slice(0,15).forEach(r => {
+    const dcls = r.estado==='vencido'?'dl2':r.estado==='por-vencer'?'dl1':'dl0';
+    body.innerHTML+=`<tr>
+      <td><div class="pc"><div class="pi">${ini(r.nombre)}</div><span style="font-weight:500;">${r.nombre.split(',')[0]}</span></div></td>
+      <td style="font-size:10px;color:var(--muted);">${r.tc}</td>
+      <td style="font-size:10px;color:var(--muted);">${r.doc.split(' ').slice(0,2).join(' ')}</td>
+      <td><span class="db ${dcls}">${r.dias>998?'N/D':r.dias+'d'}</span></td>
+      <td style="font-size:11px;">${ff(r.f)}</td>
+      <td><span style="font-weight:500;${r.estado==='vencido'?'color:var(--negative)':''}">${ff(r.p)}</span></td>
+    </tr>`;
+  });
+}
+function filterCxc(filter, btn) {
+  document.querySelectorAll('.cfb').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCxcTable(filter);
+}
+</script>
+</body>
+</html>
