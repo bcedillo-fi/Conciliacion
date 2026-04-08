@@ -242,6 +242,13 @@ body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);}
       <div class="ms-drop" id="drop-cli"><div class="ms-opt" style="color:var(--muted);font-size:11px;justify-content:center;">Carga los datos primero</div></div>
     </div>
   </div>
+  <div class="fg">
+    <label>Clínica</label>
+    <div class="ms-wrap">
+      <button class="ms-trig" id="trig-clinic" onclick="toggleMs('clinic')">Todas las clínicas</button>
+      <div class="ms-drop" id="drop-clinic"><div class="ms-opt" style="color:var(--muted);font-size:11px;justify-content:center;">Carga los datos primero</div></div>
+    </div>
+  </div>
   <div class="fg" style="min-width:115px;max-width:135px;">
     <label>Desde</label>
     <input type="month" id="f-desde" style="padding:7px 9px;border:.5px solid var(--border);border-radius:8px;font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--white);">
@@ -278,9 +285,10 @@ const COLORS = ['#304a75','#4a6fa0','#7a9cc4','#a8c0dd','#c0d3e8','#d8e6f2','#e8
 /* ── ESTADO ────────────────────────────────────────────────── */
 let rawCarg  = [];   // todas las líneas de cargo (fact_lin)
 let rawFact  = [];   // todas las facturas (fact)
-let selDoc   = new Set();
-let selCli   = new Set();
-let allDocs  = [], allClis = [];
+let selDoc    = new Set();
+let selCli    = new Set();
+let selClinic = new Set();
+let allDocs  = [], allClis = [], allClinics = [];
 let donutChart = null, allCxc = [];
 
 /* ── HELPERS ───────────────────────────────────────────────── */
@@ -387,7 +395,11 @@ function buildFilters() {
   // Doctors desde fact_lin (campo "profesionales.id" y doctor_real equivalente)
   // Usamos his.cla_ent.name para tipo cliente
   allDocs = [...new Set(rawFact.map(r => str(r['profesionales.name'] || r['profesionales_name'] || r.doctor || r['doctor'])).filter(Boolean))].sort();
-  allClis = [...new Set(rawFact.map(r => str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name'])).filter(Boolean))].sort();
+  allClis    = [...new Set(rawFact.map(r => str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name'])).filter(Boolean))].sort();
+  allClinics = [...new Set([
+    ...rawFact.map(r => str(r['delegaciones_name_comer'] || r['del.name_comer'] || '')),
+    ...rawCarg.map(r => str(r['del.name_comer'] || r['del_name_comer'] || ''))
+  ].filter(Boolean))].sort();
 
   // Si fact no tiene esos campos, intentamos desde cargos
   if (!allDocs.length)
@@ -396,7 +408,8 @@ function buildFilters() {
     allClis = [...new Set(rawCarg.map(r => str(r['his.cla_ent.name'] || r['his_cla_ent_name'])).filter(Boolean))].sort();
 
   buildDrop('drop-doc','trig-doc', allDocs, selDoc, 'doc', 'doctores');
-  buildDrop('drop-cli','trig-cli', allClis, selCli, 'cli', 'tipos');
+  buildDrop('drop-cli','trig-cli',    allClis,    selCli,    'cli',    'tipos');
+  buildDrop('drop-clinic','trig-clinic', allClinics, selClinic, 'clinic', 'clínicas');
 
   // Fechas
   const dates = rawFact.map(r => r['fecha'] || r['fact.fecha']).filter(Boolean).map(d => d.slice(0,10)).sort();
@@ -432,7 +445,7 @@ function updTrig(trigId, sel, opts, label) {
   else t.textContent = `${opts.length-sel.size} de ${opts.length} seleccionados`;
 }
 function toggleMs(key) {
-  const dId=key==='doc'?'drop-doc':'drop-cli', tId=key==='doc'?'trig-doc':'trig-cli';
+  const dId=key==='doc'?'drop-doc':key==='cli'?'drop-cli':'drop-clinic', tId=key==='doc'?'trig-doc':key==='cli'?'trig-cli':'trig-clinic';
   const open = document.getElementById(dId).classList.contains('open');
   document.querySelectorAll('.ms-drop.open,.ms-trig.open').forEach(el=>el.classList.remove('open'));
   if (!open) { document.getElementById(dId).classList.add('open'); document.getElementById(tId).classList.add('open'); }
@@ -447,10 +460,12 @@ function applyFilters() {
   // Filtrar facturas
   const filtFact = rawFact.filter(r => {
     const doc = str(r['profesionales.name'] || r['profesionales_name'] || r['doctor']);
-    const cli = str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name']);
+    const cli    = str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name']);
+    const clinic = str(r['delegaciones_name_comer'] || r['del.name_comer'] || '');
     const fec = str(r['fecha'] || r['fact.fecha'] || '').slice(0,7);
     if (selDoc.has(doc)) return false;
     if (selCli.has(cli)) return false;
+    if (selClinic.size > 0 && clinic && selClinic.has(clinic)) return false;
     if (desde && fec && fec < desde) return false;
     if (hasta && fec && fec > hasta) return false;
     return true;
@@ -459,10 +474,13 @@ function applyFilters() {
   // IDs de facturas filtradas para cruzar con cargos
   const factIds = new Set(filtFact.map(r => str(r['id'])).filter(Boolean));
 
-  // Filtrar cargos por fact.id
+  // Filtrar cargos por fact.id y clínica
   const filtCarg = rawCarg.filter(r => {
-    const fid = str(r['fact.id'] || r['fact_id'] || '');
-    return !fid || factIds.has(fid);
+    const fid    = str(r['fact.id'] || r['fact_id'] || '');
+    const clinic = str(r['del.name_comer'] || r['del_name_comer'] || '');
+    if (fid && !factIds.has(fid)) return false;
+    if (selClinic.size > 0 && clinic && selClinic.has(clinic)) return false;
+    return true;
   });
 
   renderTags();
@@ -470,9 +488,10 @@ function applyFilters() {
 }
 
 function clearFilters() {
-  selDoc.clear(); selCli.clear();
+  selDoc.clear(); selCli.clear(); selClinic.clear();
   buildDrop('drop-doc','trig-doc', allDocs, selDoc, 'doc', 'doctores');
-  buildDrop('drop-cli','trig-cli', allClis, selCli, 'cli', 'tipos');
+  buildDrop('drop-cli','trig-cli',    allClis,    selCli,    'cli',    'tipos');
+  buildDrop('drop-clinic','trig-clinic', allClinics, selClinic, 'clinic', 'clínicas');
   const dates = rawFact.map(r => r['fecha']||r['fact.fecha']).filter(Boolean).map(d=>d.slice(0,10)).sort();
   if (dates.length) { document.getElementById('f-desde').value=dates[0].slice(0,7); document.getElementById('f-hasta').value=dates[dates.length-1].slice(0,7); }
   applyFilters();
@@ -482,6 +501,7 @@ function renderTags() {
   const c = document.getElementById('tags'); c.innerHTML = '';
   allDocs.filter(d=>!selDoc.has(d)).forEach(d => { if(selDoc.size>0){ const t=document.createElement('div'); t.className='tag'; t.innerHTML=`<span>👨‍⚕️ ${d.split(' ').slice(0,2).join(' ')}</span><button onclick="rmTag('doc','${d.replace(/'/g,"\\'")}')">×</button>`; c.appendChild(t); } });
   allClis.filter(x=>!selCli.has(x)).forEach(x => { if(selCli.size>0){ const t=document.createElement('div'); t.className='tag'; t.innerHTML=`<span>🏷 ${x}</span><button onclick="rmTag('cli','${x}')">×</button>`; c.appendChild(t); } });
+  allClinics.filter(x=>!selClinic.has(x)).forEach(x => { if(selClinic.size>0){ const t=document.createElement('div'); t.className='tag'; t.innerHTML=`<span>🏥 ${x.replace('Fertilidad Integral ','')}</span><button onclick="rmTag('clinic','${x}')">×</button>`; c.appendChild(t); } });
 }
 function rmTag(type, val) {
   const all=type==='doc'?allDocs:allClis, sel=type==='doc'?selDoc:selCli;
