@@ -396,10 +396,21 @@ function buildFilters() {
   // Usamos his.cla_ent.name para tipo cliente
   allDocs = [...new Set(rawFact.map(r => str(r['profesionales.name'] || r['profesionales_name'] || r.doctor || r['doctor'])).filter(Boolean))].sort();
   allClis    = [...new Set(rawFact.map(r => str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name'])).filter(Boolean))].sort();
+  // Campo clínica: buscar en múltiples variantes de nombre
+  const clinicField = r => str(
+    r['del.name_comer'] || r['delegaciones_name_comer'] ||
+    r['del_name_comer'] || r['delegacion_name_comer'] ||
+    r['delegaciones.name_comer'] || r['name_comer'] || ''
+  );
   allClinics = [...new Set([
-    ...rawFact.map(r => str(r['delegaciones_name_comer'] || r['del.name_comer'] || '')),
-    ...rawCarg.map(r => str(r['del.name_comer'] || r['del_name_comer'] || ''))
+    ...rawFact.map(clinicField),
+    ...rawCarg.map(clinicField)
   ].filter(Boolean))].sort();
+  // Debug: imprime keys del primer registro para verificar nombres de campo
+  if (rawFact.length) console.log('[FI Debug] Keys de fact:', Object.keys(rawFact[0]));
+  if (rawCarg.length) console.log('[FI Debug] Keys de fact_lin:', Object.keys(rawCarg[0]));
+  if (allClinics.length) console.log('[FI Debug] Clínicas encontradas:', allClinics);
+  else console.warn('[FI Debug] ⚠️ allClinics vacío — revisa el nombre del campo en la API');
 
   // Si fact no tiene esos campos, intentamos desde cargos
   if (!allDocs.length)
@@ -440,9 +451,15 @@ function buildDrop(dropId, trigId, opts, sel, key, label) {
 }
 function updTrig(trigId, sel, opts, label) {
   const t = document.getElementById(trigId);
-  if (sel.size===0) t.textContent = `Todos los ${label}`;
-  else if (sel.size===opts.length) t.textContent = `Ningún ${label.slice(0,-1)}`;
-  else t.textContent = `${opts.length-sel.size} de ${opts.length} seleccionados`;
+  const active = opts.length - sel.size;
+  if (sel.size===0) t.textContent = `Todas las ${label}`;
+  else if (sel.size===opts.length) t.textContent = `Ninguna ${label.slice(0,-1)}`;
+  else if (active === 1) {
+    // Mostrar nombre corto de la clínica seleccionada
+    const selected = opts.find(o => !sel.has(o)) || '';
+    t.textContent = selected.replace('Fertilidad Integral ','').replace(/[()]/g,'').trim();
+  }
+  else t.textContent = `${active} de ${opts.length} seleccionadas`;
 }
 function toggleMs(key) {
   const dId=key==='doc'?'drop-doc':key==='cli'?'drop-cli':'drop-clinic', tId=key==='doc'?'trig-doc':key==='cli'?'trig-cli':'trig-clinic';
@@ -461,7 +478,7 @@ function applyFilters() {
   const filtFact = rawFact.filter(r => {
     const doc = str(r['profesionales.name'] || r['profesionales_name'] || r['doctor']);
     const cli    = str(r['historias.cla_ent.name'] || r['his.cla_ent.name'] || r['historias_cla_ent_name']);
-    const clinic = str(r['delegaciones_name_comer'] || r['del.name_comer'] || '');
+    const clinic = str(r['del.name_comer'] || r['delegaciones_name_comer'] || r['del_name_comer'] || r['delegaciones.name_comer'] || r['name_comer'] || '');
     const fec = str(r['fecha'] || r['fact.fecha'] || '').slice(0,7);
     if (selDoc.has(doc)) return false;
     if (selCli.has(cli)) return false;
@@ -477,7 +494,7 @@ function applyFilters() {
   // Filtrar cargos por fact.id y clínica
   const filtCarg = rawCarg.filter(r => {
     const fid    = str(r['fact.id'] || r['fact_id'] || '');
-    const clinic = str(r['del.name_comer'] || r['del_name_comer'] || '');
+    const clinic = str(r['del.name_comer'] || r['del_name_comer'] || r['delegaciones_name_comer'] || r['delegaciones.name_comer'] || r['name_comer'] || '');
     if (fid && !factIds.has(fid)) return false;
     if (selClinic.size > 0 && clinic && selClinic.has(clinic)) return false;
     return true;
@@ -677,7 +694,7 @@ function renderDashboard(fact, carg) {
       const abs=Math.abs(r.diff), cls=abs>50000?'high':abs>5000?'med':'low';
       const dc=r.diff>0.5?'diff-pos':r.diff<-0.5?'diff-neg':'diff-ok';
       return `<tr>
-        <td><div class="pc"><div class="pi">${ini(r.paciente)}</div><span style="font-size:11px;font-weight:500;">${r.paciente.split(',')[0]}</span></div></td>
+        <td><div class="pc"><div class="pi">${ini(r.paciente)}</div><span style="font-size:11px;font-weight:500;">${r.paciente}</span></div></td>
         <td style="font-size:10px;color:var(--muted);">${r.doctor.split(' ').slice(0,2).join(' ')}</td>
         <td style="font-size:11px;">${ff(r.mfact)}</td>
         <td style="font-size:11px;">${ff(r.mcarg)}</td>
@@ -707,7 +724,7 @@ function renderDashboard(fact, carg) {
 
   // Rankings pacientes
   const pEl = document.getElementById('rank-pac');
-  topPac.forEach((p,i) => { pEl.innerHTML+=`<div class="rr"><div class="rn">${i+1}</div><div class="ra ${i===0?'g':''}">${ini(p.n)}</div><div class="ri"><div class="rname">${p.n.split(',')[0]}${i===0?'<span class="bt2">TOP</span>':''}</div><div class="rsub">${p.tc}</div></div><div class="ramt">${fm(p.f)}</div></div>`; });
+  topPac.forEach((p,i) => { pEl.innerHTML+=`<div class="rr"><div class="rn">${i+1}</div><div class="ra ${i===0?'g':''}">${ini(p.n)}</div><div class="ri"><div class="rname">${p.n}${i===0?'<span class="bt2">TOP</span>':''}</div><div class="rsub">${p.tc}</div></div><div class="ramt">${fm(p.f)}</div></div>`; });
 
   // Rankings doctores
   const dEl = document.getElementById('rank-doc');
@@ -728,7 +745,7 @@ function renderCxcTable(filter) {
   list.slice(0,15).forEach(r => {
     const dcls = r.estado==='vencido'?'dl2':r.estado==='por-vencer'?'dl1':'dl0';
     body.innerHTML+=`<tr>
-      <td><div class="pc"><div class="pi">${ini(r.nombre)}</div><span style="font-weight:500;">${r.nombre.split(',')[0]}</span></div></td>
+      <td><div class="pc"><div class="pi">${ini(r.nombre)}</div><span style="font-weight:500;">${r.nombre}</span></div></td>
       <td style="font-size:10px;color:var(--muted);">${r.tc}</td>
       <td style="font-size:10px;color:var(--muted);">${r.doc.split(' ').slice(0,2).join(' ')}</td>
       <td><span class="db ${dcls}">${r.dias>998?'N/D':r.dias+'d'}</span></td>
